@@ -24,6 +24,7 @@ SimulationView::SimulationView(QWidget* parent): world(b2Vec2(0.0f, 0.0f)) {
 
     scene = new QGraphicsScene(0, 0, 800, 546);
     setScene(scene);
+    setViewportUpdateMode(QGraphicsView::BoundingRectViewportUpdate);
 
     sceneBackground = new QGraphicsPathItem();
     QPainterPath path;
