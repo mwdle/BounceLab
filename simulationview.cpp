@@ -17,6 +17,7 @@
 #include <QSurfaceFormat>
 #include <box2d/b2_body.h>
 #include <box2d/b2_circle_shape.h>
+#include <box2d/b2_edge_shape.h>
 #include <box2d/b2_fixture.h>
 #include <box2d/b2_polygon_shape.h>
 
@@ -32,7 +33,6 @@ SimulationView::SimulationView(QWidget* parent): world(b2Vec2(0.0f, 0.0f)) {
     sceneBackground->setPath(path);
     sceneBackground->setBrush(Qt::black);
     scene->addItem(sceneBackground);
-    setPosition(sceneBackground, scene->width() / 2, scene->height() / 2);
 
     this->installEventFilter(this);
 
@@ -40,32 +40,36 @@ SimulationView::SimulationView(QWidget* parent): world(b2Vec2(0.0f, 0.0f)) {
     b2BodyDef groundBodyDef;
     groundBodyDef.position.Set(pixelsToMeters(scene->width() / 2), 0.0f);
     b2Body*        groundBody = world.CreateBody(&groundBodyDef);
-    b2PolygonShape groundBox;
-    groundBox.SetAsBox(pixelsToMeters(scene->width() / 2), 0.0f);
+    b2EdgeShape groundBox;
+    groundBox.SetTwoSided(b2Vec2(-pixelsToMeters(scene->width() / 2), 0),
+                          b2Vec2(pixelsToMeters(scene->width() / 2), 0));
     groundBody->CreateFixture(&groundBox, 0.0f);
 
     // Define the ceiling.
     b2BodyDef ceilingBodyDef;
     ceilingBodyDef.position.Set(pixelsToMeters(scene->width() / 2), pixelsToMeters(scene->height()));
     b2Body*        ceilingBody = world.CreateBody(&ceilingBodyDef);
-    b2PolygonShape ceilingBox;
-    ceilingBox.SetAsBox(pixelsToMeters(scene->width() / 2), 0.0f);
+    b2EdgeShape ceilingBox;
+    ceilingBox.SetTwoSided(b2Vec2(-pixelsToMeters(scene->width() / 2), 0),
+                           b2Vec2(pixelsToMeters(scene->width() / 2), 0));
     ceilingBody->CreateFixture(&ceilingBox, 0.0f);
 
     // Define the left wall.
     b2BodyDef leftWallBodyDef;
     leftWallBodyDef.position.Set(0.0f, pixelsToMeters(scene->height() / 2));
     b2Body*        leftWallBody = world.CreateBody(&leftWallBodyDef);
-    b2PolygonShape leftWallBox;
-    leftWallBox.SetAsBox(0.0f, pixelsToMeters(scene->height() / 2));
+    b2EdgeShape leftWallBox;
+    leftWallBox.SetTwoSided(b2Vec2(0, -pixelsToMeters(scene->height() / 2)),
+                            b2Vec2(0, pixelsToMeters(scene->height() / 2)));
     leftWallBody->CreateFixture(&leftWallBox, 0.0f);
 
     // Define the right wall.
     b2BodyDef rightWallBodyDef;
     rightWallBodyDef.position.Set(pixelsToMeters(scene->width()), pixelsToMeters(scene->height()) / 2);
     b2Body*        rightWallBody = world.CreateBody(&rightWallBodyDef);
-    b2PolygonShape rightWallBox;
-    rightWallBox.SetAsBox(0.0f, pixelsToMeters(scene->height() / 2));
+    b2EdgeShape rightWallBox;
+    rightWallBox.SetTwoSided(b2Vec2(0, -pixelsToMeters(scene->height() / 2)),
+                             b2Vec2(0, pixelsToMeters(scene->height() / 2)));
     rightWallBody->CreateFixture(&rightWallBox, 0.0f);
 
     // Setup the physics timer
@@ -91,7 +95,7 @@ void SimulationView::updateWorld() {
     for(int i = 0; i < shapeCount; i++) {
         b2Vec2 position = shapeBodies.at(i)->GetPosition();
         setPosition(shapeImages.at(i), metersToPixels(position.x), metersToPixels(position.y));
-        float angleInDegrees = shapeBodies.at(i)->GetAngle() * (180.0f / M_PI);
+        float angleInDegrees = -shapeBodies.at(i)->GetAngle() * (180.0f / M_PI);
         shapeImages.at(i)->setRotation(angleInDegrees);
     }
 }
@@ -141,8 +145,7 @@ void SimulationView::setShapeColor(bool override, QColor color) {
 }
 
 void SimulationView::setPosition(QGraphicsItem* itemToPosition, float x, float y) {
-    itemToPosition->setPos(x - itemToPosition->boundingRect().width() / 2,
-                           scene->height() - y - itemToPosition->boundingRect().height() / 2);
+    itemToPosition->setPos(x, scene->height() - y);
 }
 
 void SimulationView::resizeEvent(QResizeEvent* event) {
@@ -162,7 +165,7 @@ void SimulationView::runSimulation() {
     shapeBodies.clear();
     for(int i = 0; i < shapeCount; i++) {
         if(shape == random)
-            createShape(getRandomNumber(1, 2));
+            createShape(getRandomNumber(1, 3));
         else
             createShape(shape);
     }
@@ -174,7 +177,7 @@ void SimulationView::createShape(int shape) {
     switch(shape) {
         case circle: {
             b2CircleShape ballShape;
-            ballShape.m_radius = pixelsToMeters(shapeWidth / 2);
+            ballShape.m_radius = pixelsToMeters(shapeWidth / 2.0);
             // Define the car's dynamic body. We set its position and call the body factory.
             b2BodyDef ballDef;
             ballDef.type = b2_dynamicBody;
@@ -197,8 +200,8 @@ void SimulationView::createShape(int shape) {
             shapeBodies.push_back(ballBody);
 
             QGraphicsEllipseItem* ballImage =
-                new QGraphicsEllipseItem(0, 0, metersToPixels(ballShape.m_radius * 2), metersToPixels(ballShape.m_radius * 2));
-            ballImage->setTransformOriginPoint(QPoint(ballImage->boundingRect().width() / 2, ballImage->boundingRect().height() / 2));
+                new QGraphicsEllipseItem(-shapeWidth / 2.0, -shapeWidth / 2.0, shapeWidth, shapeWidth);
+            ballImage->setPen(Qt::NoPen);
 
             if(overrideShapeColor)
                 ballImage->setBrush(shapeColor);
@@ -221,7 +224,7 @@ void SimulationView::createShape(int shape) {
             rectDef.allowSleep = true;
             rectDef.awake      = true;
             b2PolygonShape dynamicBox;
-            dynamicBox.SetAsBox(pixelsToMeters(shapeWidth / 2), pixelsToMeters(shapeHeight / 2));
+            dynamicBox.SetAsBox(pixelsToMeters(shapeWidth / 2.0), pixelsToMeters(shapeHeight / 2.0));
 
             // Define the dynamic body fixture.
             b2FixtureDef rectFixture;
@@ -234,8 +237,8 @@ void SimulationView::createShape(int shape) {
             rectBody->CreateFixture(&rectFixture);
             shapeBodies.push_back(rectBody);
 
-            QGraphicsRectItem* rectImage = new QGraphicsRectItem(0, 0, shapeWidth, shapeHeight);
-            rectImage->setTransformOriginPoint(QPoint(rectImage->boundingRect().width() / 2, rectImage->boundingRect().height() / 2));
+            QGraphicsRectItem* rectImage = new QGraphicsRectItem(-shapeWidth / 2.0, -shapeHeight / 2.0, shapeWidth, shapeHeight);
+            rectImage->setPen(Qt::NoPen);
             scene->addItem(rectImage);
             shapeImages.push_back(rectImage);
             if(overrideShapeColor)
@@ -256,9 +259,9 @@ void SimulationView::createShape(int shape) {
             triangleDef.awake      = true;
             b2Body* triangleBody   = world.CreateBody(&triangleDef);
             b2Vec2  vertices[3];
-            vertices[0].Set(0.0f, 0.0f);
-            vertices[1].Set(pixelsToMeters(shapeWidth / 2), 0);
-            vertices[2].Set(pixelsToMeters(shapeWidth / 2), pixelsToMeters(shapeHeight));
+            vertices[0].Set(pixelsToMeters(-shapeWidth / 2.0), pixelsToMeters(-shapeHeight / 2.0));
+            vertices[1].Set(pixelsToMeters(shapeWidth / 2.0), pixelsToMeters(-shapeHeight / 2.0));
+            vertices[2].Set(0, pixelsToMeters(shapeHeight / 2.0));
             b2PolygonShape triangleShape;
             triangleShape.Set(vertices, 3);
 
@@ -274,10 +277,11 @@ void SimulationView::createShape(int shape) {
             shapeBodies.push_back(triangleBody);
 
             QPolygonF triangle;
-            triangle << QPointF(shapeWidth / 2, -shapeHeight) << QPointF(shapeWidth, shapeHeight / 2) << QPointF(0, shapeHeight / 2);
+            triangle << QPointF(-shapeWidth / 2.0, shapeHeight / 2.0)
+                     << QPointF(shapeWidth / 2.0, shapeHeight / 2.0)
+                     << QPointF(0, -shapeHeight / 2.0);
             QGraphicsPolygonItem* triangleImage = scene->addPolygon(triangle);
-            triangleImage->setTransformOriginPoint(
-                QPoint(triangleImage->boundingRect().width() / 2, triangleImage->boundingRect().height() / 2));
+            triangleImage->setPen(Qt::NoPen);
             if(overrideShapeColor)
                 triangleImage->setBrush(shapeColor);
             else

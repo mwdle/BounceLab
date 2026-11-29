@@ -15,7 +15,6 @@ A configurable and interactive graphical simulator for various shapes in 2D phys
 
 * Configurable Shapes  
   * Shapes are randomly mixed by default, but can be overridden to circles, rectangles, or triangles  
-    * Triangles are currently broken  
     * More shapes are coming soon  
   * Shape density and size are configurable within reasonable limits  
   * Support for up to 300 shapes in the simulation at one time  
